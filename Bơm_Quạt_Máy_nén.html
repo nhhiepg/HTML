@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thí nghiệm bơm, quạt, máy nén</title>
+<meta name="claude:search" content="Công cụ tính toán bơm ly tâm, quạt (đẩy, hút, ống khói, hướng trục) và máy nén nhiều cấp: phương trình Bernoulli, tổn thất cục bộ và đường dài, cột áp chống xâm thực, lưu lượng tối đa chống xâm thực, đường đặc tính bơm và hệ thống, điểm làm việc A. Nhập số liệu kèm đơn vị, giao diện xanh lá trắng gọn.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.0.1/chartjs-plugin-zoom.min.js"></script>
+<style>
+:root{--bg:#fff;--ink:#243447;--main:#2e7d32;--dk:#1b5e20;--ln:#c5d6c9;--pk:#e8f5e9;--mu:#64748b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px Arial,sans-serif}
+.app{max-width:1200px;margin:auto;padding:16px}
+.brand{font-size:24px;font-weight:800;color:var(--main)}
+.sub{color:var(--mu);font-size:13px;margin:2px 0 12px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{border:0;border-radius:7px;padding:9px 14px;background:var(--main);color:var(--bg);font-weight:700;cursor:pointer}
+button.alt{background:none;color:var(--main);border:1.5px solid var(--main)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+.panel{border:1.5px solid var(--main);border-radius:12px;padding:14px;margin-top:14px}
+h2{font-size:17px;margin:0 0 12px;color:var(--dk)}
+.sh{font-size:14px;color:var(--dk);margin:14px 0 6px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.field label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
+.vrow{display:flex;gap:6px}.vrow input{flex:1;min-width:0}
+.field input,.field select,textarea{width:100%;padding:9px;border:1px solid var(--ln);border-radius:7px;background:var(--bg)}
+.vrow select{width:88px;padding:9px 4px}
+textarea{font-family:Consolas,monospace;min-height:150px}
+.tbl-wrap{overflow-x:auto;margin-top:10px}
+.ctbl{width:100%;border-collapse:collapse;min-width:760px}
+.ctbl th,.ctbl td{border:1px solid var(--ln);padding:5px;text-align:center}
+.ctbl th{background:var(--pk);color:var(--dk);font-size:13px;white-space:nowrap;width:95px}
+.ctbl input{width:100%;min-width:60px;padding:7px 5px;border:1px solid transparent;border-radius:4px;background:var(--bg);text-align:center}
+.ctbl input:focus{border-color:var(--main);outline:none}
+.chk{display:flex;gap:7px;align-items:center;font-size:13px;font-weight:700;padding:6px 0}
+.chk input{width:auto}
+.results{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.result{background:var(--pk);border-radius:8px;padding:9px 10px}
+.result small{display:block;color:var(--mu);font-size:12px}
+.result b{font-size:17px;color:var(--main)}
+.result.ok b{color:#2e7d32}.result.bad b{color:#b42318}
+.eq{background:var(--pk);border-radius:8px;padding:8px 12px;font:15px/2.6 Cambria,"Times New Roman",serif;overflow-x:auto}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 3px;line-height:1.35;font-size:.95em}
+.fr>span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
+.fr>span:last-child{padding:0 3px}
+sub,sup{line-height:0}
+.err{color:#b42318;font-size:13px;margin-top:8px;min-height:16px}
+.ch{position:relative;height:min(70vh,460px);min-height:320px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row .field{min-width:200px}
+a{color:var(--main);font-weight:700}
+.cmp{width:100%;border-collapse:collapse;min-width:460px}.cmp th,.cmp td{border:1px solid var(--ln);padding:6px 8px;text-align:center}.cmp th{background:var(--pk);color:var(--dk);font-size:13px}.cmp td:first-child{text-align:left;font-weight:700}
+.note{color:var(--mu);font-size:12.5px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main class="app">
+<div class="brand">Thí nghiệm bơm, quạt, máy nén</div>
+<div class="tabs" id="tabs"></div>
+<section id="pump"></section>
+<section id="fan" hidden></section>
+<section id="comp" hidden></section>
+</main>
+<script>
+const G=9.81,$=id=>document.getElementById(id);
+const sb=(b,i)=>`${b}<sub>${i}</sub>`,fr=(a,b)=>`<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+const sq=i=>fr(`v<sub>${i}</sub><sup>2</sup>`,"2g"),pg=i=>fr(sb("p",i),"γ"),dp=(a,b)=>fr(sb("p",a)+" − "+sb("p",b),"γ");
+const U={len:{m:1,cm:.01,mm:.001,ft:.3048},p:{Pa:1,kPa:1e3,bar:1e5,at:98066.5,mmHg:133.322,"mH₂O":9806.65,atm:101325},q:{"L/s":1e-3,"m³/s":1,"m³/h":1/3600,"L/min":1/6e4},r:{"kg/m³":1,"g/cm³":1e3}};
+const FS=[
+["1. Chất lỏng và điều kiện",[["rho","Khối lượng riêng ρ","r","kg/m³"],["patm","Áp suất khí quyển "+sb("p","a"),"p","kPa"],["pbh","Áp suất hơi bão hòa "+sb("p","s")+" (tuyệt đối)","p","kPa"],["hck",dp("A","s")+" nhập trực tiếp","len","m"]]],
+["2. Mặt cắt A, C, B: áp suất và độ cao",[["pA",sb("p","A")+" mặt thoáng bể hút (áp dư)","p","kPa"],["pB",sb("p","B")+" mặt thoáng bể đẩy (áp dư)","p","kPa"],["zA",sb("z","A"),"len","m"],["zC",sb("z","C")+" cửa hút bơm","len","m"],["zB",sb("z","B"),"len","m"]]],
+["3. Đường ống hút (A→C) và đẩy (C→B)",[["d1",sb("d","1")+" ống hút","len","mm"],["l1",sb("l","1")+" ống hút","len","m"],["lam1",sb("λ","1")+" ma sát"],["xi1","Σ"+sb("ξ","1")+" cục bộ ống hút"],["d2",sb("d","2")+" ống đẩy","len","mm"],["l2",sb("l","2")+" ống đẩy","len","m"],["lam2",sb("λ","2")+" ma sát"],["xi2","Σ"+sb("ξ","2")+" cục bộ ống đẩy"],["xik",sb("ξ","van")+" (van đẩy)"]]],
+["4. Bơm",[["n","Số vòng quay n (vòng/phút)"],["Cc","Hệ số kết cấu C"],["eta","η (%) khi bảng không có dòng η"],["qyc","Lưu lượng yêu cầu Q","q","L/s"]]]];
+const DIM={},DU={};
+const T15=[[10,.012277,.0010004],[15,.017041,.001001],[20,.02337,.0010018],[25,.03166,.001003],[30,.04241,.0010044],[35,.05622,.0010061],[40,.07375,.0010079],[45,.09584,.0010099],[50,.12335,.0010121],[55,.1574,.0010145],[60,.19917,.0010171],[65,.2501,.0010199],[70,.3117,.0010228],[75,.3855,.0010258],[80,.4736,.001029],[85,.5781,.0010324],[90,.7011,.0010359],[95,.8451,.0010396],[100,1.0132,.0010435]];
+const opts=d=>Object.keys(U[d]).map(k=>`<option>${k}</option>`).join("");
+const fld=f=>{DIM[f[0]]=f[2];DU[f[0]]=f[3];return `<div class="field"><label for="i_${f[0]}">${f[1]}</label><div class="vrow"><input type="number" step="any" id="i_${f[0]}" value="0">${f[2]?`<select id="u_${f[0]}" aria-label="Đơn vị">${opts(f[2])}</select>`:""}</div></div>`};
+const CCOLS=9;
+function buildCurveTable(){
+ const lbl=[["Q","cq"],["H (m)","ch"],["η (%)","ce"]];
+ const rows=lbl.map(([text,prefix])=>`<tr><th>${text}</th>${Array.from({length:CCOLS},(_,j)=>`<td><input type="number" step="any" id="${prefix}_${j}" placeholder="–" aria-label="${text} cột ${j+1}"></td>`).join("")}</tr>`).join("");
+ return `<div class="tbl-wrap"><table class="ctbl" aria-label="Bảng đặc tính bơm">${rows}</table></div>`;
+}
+function build(){
+ $("pump").innerHTML=`<div class="panel"><h2>Tra bảng 15: nước bão hòa theo nhiệt độ</h2><div class="row"><div class="field"><label for="tt">Nhiệt độ t (°C)</label><input type="number" step="any" id="tt" value="0"></div><button id="tuse" class="alt">Dùng cho ρ và ${sb("p","s")}</button></div><div class="results" id="tres" style="margin-top:10px"></div></div>`
+ +FS.map(s=>`<div class="panel"><h2>${s[0]}</h2><div class="grid">${s[1].map(fld).join("")}</div>${s[0][0]==="3"?`<label class="chk"><input type="checkbox" id="noLoc">Bỏ qua tổn thất cục bộ</label><label class="chk"><input type="checkbox" id="noLine">Bỏ qua tổn thất đường dài</label>`:""}${s[0][0]==="4"?`<div class="sh">Bảng đặc tính bơm (3 hàng × 10 cột): Q, H (m), η (%)</div><div class="row"><div class="field"><label for="u_cq">Đơn vị Q của bảng</label><select id="u_cq">${opts("q")}</select></div><div class="field"><label for="deg">Bậc đa thức khớp ${sb("H","b")}</label><select id="deg"><option>2</option><option selected>3</option><option>4</option></select></div><button id="clrCurve" class="alt" type="button">Xóa bảng</button></div>${buildCurveTable()}`:""}</div>`).join("")
+ +`<div class="panel"><div class="row"><h2 style="margin:0 0 4px">5. Kết quả</h2><div class="field"><label for="ruq">Đơn vị Q hiển thị</label><select id="ruq">${opts("q")}</select></div></div>
+ <div class="sh">Phương trình Bernoulli</div><div class="eq" id="eq"></div><div class="err" id="err"></div><div id="out"></div></div>
+ <div class="panel"><h2>6. Đường đặc tính bơm ${sb("H","b")}, hệ thống ${sb("H","ht")}, điểm làm việc A</h2><div class="eq" id="eq2" style="margin-bottom:10px"></div><div class="row" style="margin-bottom:6px"><label class="chk"><input type="checkbox" id="zmOn" checked>Thu phóng và kéo</label><label class="chk"><input type="checkbox" id="stp1" checked>Chia độ nhỏ nhất = 1</label><button id="zrst" class="alt" type="button">Đặt lại khung nhìn</button></div><p class="note" style="margin:0 0 8px">Cuộn chuột hoặc chụm hai ngón để thu phóng, kéo chuột để dịch, giữ Shift và kéo để chọn vùng cần phóng.</p><div class="ch"><canvas id="cv"></canvas></div></div>`;
+ for(const id in DIM)if(DIM[id]){const s=$("u_"+id);s.value=DU[id];s.dataset.o=s.value;s.addEventListener("change",()=>{const i=$("i_"+id);if(i.value!=="")i.value=+(i.value*U[DIM[id]][s.dataset.o]/U[DIM[id]][s.value]).toPrecision(8);s.dataset.o=s.value;calc()})}
+ $("u_cq").value="L/s";
+ document.querySelectorAll("#pump input,#pump select").forEach(e=>e.addEventListener("input",calc));
+ $("clrCurve").onclick=()=>{for(let j=0;j<CCOLS;j++){$("cq_"+j).value="";$("ch_"+j).value="";$("ce_"+j).value="";}calc()};
+ $("tt").oninput=tra;$("tuse").onclick=()=>{const r=lk(+$("tt").value);if(r){$("i_rho").value=r.rho.toFixed(1);$("u_rho").value="kg/m³";$("u_rho").dataset.o="kg/m³";$("i_pbh").value=r.p.toFixed(3);$("u_pbh").value="kPa";$("u_pbh").dataset.o="kPa";calc()}};
+ tra();calc()}
+function lk(t){if(!(t>=10&&t<=100))return null;let i=0;while(i<T15.length-2&&t>T15[i+1][0])i++;const a=T15[i],b=T15[i+1],f=(t-a[0])/(b[0]-a[0]);return{p:(a[1]+f*(b[1]-a[1]))*100,rho:1/(a[2]+f*(b[2]-a[2]))}}
+function tra(){const t=+$("tt").value,r=lk(t);$("tres").innerHTML=r?T(sb("p","s")+" (kPa)",r.p.toFixed(3))+T(sb("p","s")+" (bar)",(r.p/100).toFixed(4))+T("ρ (kg/m³)",r.rho.toFixed(1)):t?'<div class="err">t phải từ 10 đến 100 °C.</div>':""}
+const T=(l,v,c)=>`<div class="result ${c||""}"><small>${l}</small><b>${v}</b></div>`;
+const nf=v=>!isFinite(v)?"–":v===0?"0":Math.abs(v)>=1000?v.toFixed(1):Math.abs(v)>=1?v.toFixed(2):v.toFixed(4);
+const val=id=>{const x=parseFloat($("i_"+id).value);if(!isFinite(x))return NaN;return DIM[id]?x*U[DIM[id]][$("u_"+id).value]:x};
+const z0=x=>isFinite(x)?x:0;
+function readCurveRows(cf){
+ const out=[];
+ for(let j=0;j<CCOLS;j++){
+  const qv=parseFloat($("cq_"+j).value);
+  const hv=parseFloat($("ch_"+j).value);
+  const ev=parseFloat($("ce_"+j).value);
+  if(isFinite(qv)&&isFinite(hv)){
+   out.push([qv*cf,hv,isFinite(ev)?ev:NaN]);
+  }
+ }
+ return out.sort((a,b)=>a[0]-b[0]);
+}
+function spl(x,y){const n=x.length-1;if(n<2)return t=>t<x[0]||t>x[n]?NaN:y[0]+(y[n]-y[0])*(t-x[0])/(x[n]-x[0]);
+ const h=[],L=[1],M=[0],Z=[0];for(let i=0;i<n;i++)h[i]=x[i+1]-x[i];
+ for(let i=1;i<n;i++){const al=3/h[i]*(y[i+1]-y[i])-3/h[i-1]*(y[i]-y[i-1]);L[i]=2*(x[i+1]-x[i-1])-h[i-1]*M[i-1];M[i]=h[i]/L[i];Z[i]=(al-h[i-1]*Z[i-1])/L[i]}
+ const c=Array(n+1).fill(0),b=[],d=[];for(let j=n-1;j>=0;j--){c[j]=Z[j]-M[j]*c[j+1];b[j]=(y[j+1]-y[j])/h[j]-h[j]*(c[j+1]+2*c[j])/3;d[j]=(c[j+1]-c[j])/(3*h[j])}
+ return t=>{if(t<x[0]-1e-12||t>x[n]+1e-12)return NaN;let i=0;while(i<n-1&&t>x[i+1])i++;const s=t-x[i];return y[i]+b[i]*s+c[i]*s*s+d[i]*s*s*s}}
+function pfit(xs,ys,m){const X=Math.max(...xs)||1,n=m+1,A=Array.from({length:n},()=>Array(n+1).fill(0));
+ xs.forEach((x,i)=>{const t=x/X;for(let r=0;r<n;r++){for(let c=0;c<n;c++)A[r][c]+=t**(r+c);A[r][n]+=ys[i]*t**r}});
+ for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;[A[i],A[p]]=[A[p],A[i]];for(let j=i+1;j<n;j++){const f=A[j][i]/A[i][i];for(let c=i;c<=n;c++)A[j][c]-=f*A[i][c]}}
+ const c=Array(n).fill(0);for(let i=n-1;i>=0;i--){let v=A[i][n];for(let j=i+1;j<n;j++)v-=A[i][j]*c[j];c[i]=v/A[i][i]}
+ return c.map((v,i)=>v/X**i)}
+const pev=(c,x)=>c.reduce((s,v,i)=>s+v*x**i,0);
+const ft=a=>Math.abs(a).toPrecision(4).replace(/e([+-])(\d+)/,(m,g,d)=>`·10<sup>${g==="-"?"−":""}${d}</sup>`);
+const poly=c=>c.map((a,i)=>({a,i})).filter(t=>t.a!==0||t.i===0).map((t,j)=>`${j?(t.a<0?" − ":" + "):(t.a<0?"−":"")}${ft(t.a)}${t.i?"·Q"+(t.i>1?`<sup>${t.i}</sup>`:""):""}`).join("");
+function root(f,a,b){let fa=f(a);for(let i=0;i<80;i++){const m=(a+b)/2,fm=f(m);if(fa*fm<=0)b=m;else{a=m;fa=fm}}return(a+b)/2}
+let ch=null;
+function calc(){
+ const E=$("err");E.innerHTML="";
+ const rho=val("rho"),d1=val("d1"),d2=val("d2");
+ if(!(rho>0&&d1>0&&d2>0)){E.innerHTML="Cần ρ, d<sub>1</sub>, d<sub>2</sub> lớn hơn 0.";["eq","eq2","out"].forEach(i=>$(i).innerHTML="");if(ch){ch.destroy();ch=null}return}
+ const gam=rho*G,pa=z0(val("patm")),pbh=z0(val("pbh")),pA=z0(val("pA")),pB=z0(val("pB")),zA=z0(val("zA")),zC=z0(val("zC")),zB=z0(val("zB")),l1=z0(val("l1")),l2=z0(val("l2"));
+ const nl=$("noLoc").checked,nn=$("noLine").checked,A1=Math.PI*d1*d1/4,A2=Math.PI*d2*d2/4;
+ const r1=(nn?0:z0(val("lam1"))*l1/d1)+(nl?0:z0(val("xi1"))),r2=(nn?0:z0(val("lam2"))*l2/d2)+(nl?0:z0(val("xi2"))+z0(val("xik")));
+ const Ks=(1+r1)/(2*G*A1*A1),K=r1/(2*G*A1*A1)+r2/(2*G*A2*A2),Hs=(zB-zA)+(pB-pA)/gam,hth=zC-zA;
+ let Hck=val("hck");if(!(Hck>0))Hck=(pA+pa-pbh)/gam;
+ const n=val("n"),Cc=val("Cc"),dh=Q=>n>0&&Cc>0?10*Math.pow(n*Math.sqrt(Q)/Cc,4/3):0;
+ const qu=$("ruq").value,qf=U.q[qu],cf=U.q[$("u_cq").value],Hht=Q=>Hs+K*Q*Q;
+ const rows=readCurveRows(cf);
+ const has=rows.length>=3,hasE=has&&rows.every(r=>isFinite(r[2]));
+ const cH=has?pfit(rows.map(r=>r[0]/qf),rows.map(r=>r[1]),Math.min(+$("deg").value,rows.length-1)):null,Hb=has?q=>pev(cH,q/qf):null;
+ const Eb=hasE?spl(rows.map(r=>r[0]),rows.map(r=>r[2])):null,qmin=has?rows[0][0]:0,qmax=has?rows[rows.length-1][0]:0,etaM=val("eta"),etaAt=Q=>hasE?Eb(Q):etaM;
+ const NT=(N,e)=>e>0?nf(N/(e/100)):"–";
+ let QA=NaN;
+ if(has){let pv=Hb(qmin)-Hht(qmin);for(let i=1;i<=600;i++){const q=qmin+(qmax-qmin)*i/600,v=Hb(q)-Hht(q);if(pv>0&&v<=0&&!isFinite(QA))QA=root(x=>Hb(x)-Hht(x),qmin+(qmax-qmin)*(i-1)/600,q);pv=v}}
+ const HA=isFinite(QA)?Hb(QA):NaN,eA=isFinite(QA)?etaAt(QA):NaN,NA=rho*G*QA*HA/1e3;
+ const qy=val("qyc"),Hreq=qy>0?Hht(qy):NaN,Ny=rho*G*qy*Hreq/1e3,ey=qy>0?etaAt(qy):NaN;
+ let k=NaN,Q1=NaN;
+ if(has&&qy>0){const S=Hreq/(qy*qy),f=q=>Hb(q)-S*q*q,q0=Math.max(qmin,1e-6);let pv=f(q0);for(let i=1;i<=600;i++){const q=q0+(qmax-q0)*i/600,v=f(q);if(pv>0&&v<=0&&!isFinite(Q1))Q1=root(f,q-(qmax-q0)/600,q);pv=v}if(isFinite(Q1))k=qy/Q1}
+ const QLT=Hck>hth?Math.sqrt((Hck-hth)/Ks):0;let QR=QLT;if(n>0&&Cc>0&&QLT>0)QR=root(q=>hth+Ks*q*q+dh(q)-Hck,0,QLT);
+ const Qe=qy>0?qy:QA;let cav="";
+ if(isFinite(Qe)){const hlt=Hck-Ks*Qe*Qe,dd=dh(Qe),hr=hlt-dd,mg=hr-hth;cav=T("Q xét ("+qu+")",nf(Qe/qf))+T("Δh (m)",nf(dd))+T(sb("h","max,LT")+" (m)",nf(hlt))+T(sb("h","max,thực")+" (m)",nf(hr))+T(sb("h","hút")+" thực tế (m)",nf(hth))+T(sb("h","max,thực")+" − "+sb("h","hút")+" (m)",nf(mg),mg>=0?"ok":"bad")+T("Kết luận",mg>=0?"Không xâm thực":"Xâm thực",mg>=0?"ok":"bad")}
+ const fq=fr("v<sup>2</sup>","2g"),terms=[nn?"":`λ·${fr("l","d")}`,nl?"":"Σξ"].filter(Boolean).join(" + ")||"0";
+ $("eq").innerHTML=[`<b>Hút A→C:</b> ${sb("z","A")} + ${pg("A")} + ${sq("A")} = ${sb("z","C")} + ${pg("C")} + ${sq("C")} + ${sb("h","f(A–C)")}`,
+ `⇒ ${dp("A","C")} = (${sb("z","C")} − ${sb("z","A")}) + ${sq("C")} + ${sb("h","f(A–C)")} = ${nf(hth)} + ${nf(Ks)}·Q<sup>2</sup>`,
+ `<b>Xâm thực:</b> ${sb("h","max,LT")} = ${dp("A","s")} − ${sq("C")} − ${sb("h","f(A–C)")} = ${nf(Hck)} − ${nf(Ks)}·Q<sup>2</sup>`,
+ `${sb("h","max,thực")} = ${sb("h","max,LT")} − Δh, với Δh = 10·(${fr("n·√Q","C")})<sup>4/3</sup>`,
+ `<b>Đẩy A→B:</b> ${sb("z","A")} + ${pg("A")} + ${sq("A")} + H = ${sb("z","B")} + ${pg("B")} + ${sq("B")} + ${sb("h","f(A–B)")}`,
+ `⇒ ${sb("H","ht")} = (${sb("z","B")} − ${sb("z","A")}) + ${dp("B","A")} + ${sb("h","f(A–B)")} = ${nf(Hs)} + ${nf(K)}·Q<sup>2</sup>`,
+ `<b>Tổn thất:</b> ${sb("h","f")} = [${terms}]·${fq}, v = ${fr("Q","A")}, A = ${fr("π·d<sup>2</sup>","4")}`,
+ `<b>Công suất:</b> ${sb("N","ích")} = ρ·g·Q·H, ${sb("N","trục")} = ${fr(sb("N","ích"),"η")}`].join("<br>");
+ let o=`<div class="sh">Hệ thống và điều kiện hút</div><div class="results">${T(sb("H","tĩnh")+" (m)",nf(Hs))}${T("K (s²/m⁵)",nf(K))}${T(sb("K","hút")+" (s²/m⁵)",nf(Ks))}${T(dp("A","s")+" (m)",nf(Hck))}${T(sb("Q","max,LT")+" ("+qu+")",nf(QLT/qf))}${n>0&&Cc>0?T(sb("Q","max,thực")+" ("+qu+")",nf(QR/qf)):""}</div>`;
+ if(has)o+=`<div class="sh">Điểm làm việc A</div><div class="results">${isFinite(QA)?T(sb("Q","A")+" ("+qu+")",nf(QA/qf))+T(sb("H","A")+" (m)",nf(HA))+T(sb("η","A")+" (%)",nf(eA))+T(sb("N","ích")+" (kW)",nf(NA))+T(sb("N","trục")+" (kW)",NT(NA,eA)):'<div class="err">Hai đường không cắt nhau trong vùng đo.</div>'}</div>`;
+ if(qy>0)o+=`<div class="sh">Theo lưu lượng yêu cầu</div><div class="results">${T(sb("H","cần")+" (m)",nf(Hreq))}${T(sb("N","ích")+" (kW)",nf(Ny))}${T(sb("N","trục")+" (kW)",NT(Ny,ey))}${isFinite(k)?T("k = "+fr(sb("n","2"),sb("n","1")),nf(k))+T(sb("n","2")+" (vòng/phút)",nf(k*n)):""}</div>`;
+ o+=`<div class="sh">Chống xâm thực</div><div class="results">${cav||T("Cần","bảng bơm hoặc Q yêu cầu")}</div>`;
+ $("out").innerHTML=o;
+ const hb=has?`${sb("H","b")} = ${poly(cH)}`:"",hh=`${sb("H","ht")} = ${poly([Hs,0,K*qf*qf])}`;
+ $("eq2").innerHTML=hb+(has?"<br>":"")+hh+`<br><span style="font-size:13px">Q tính bằng ${qu}, H tính bằng m</span>`;
+ const css=getComputedStyle(document.documentElement),red=css.getPropertyValue("--main").trim(),ink=css.getPropertyValue("--ink").trim(),ln=css.getPropertyValue("--ln").trim();
+ const top=has?qmax*(isFinite(k)?Math.max(1,k):1):Math.max(QLT,qy||0,.05),sys=[],pc=[],ec=[],n2=[];
+ for(let i=0;i<=80;i++){const q=top*1.05*i/80;sys.push({x:q/qf,y:Hht(q)})}
+ if(has)for(let i=0;i<=80;i++){const q=qmin+(qmax-qmin)*i/80;pc.push({x:q/qf,y:Hb(q)});if(hasE)ec.push({x:q/qf,y:Eb(q)});if(isFinite(k))n2.push({x:q*k/qf,y:k*k*Hb(q)})}
+ const ds=[{label:"H hệ thống",data:sys,borderColor:"#1565c0",pointRadius:0,showLine:true,borderWidth:2.5},{label:"H bơm",data:pc,borderColor:red,pointRadius:0,showLine:true,borderWidth:2.5},{label:"Số liệu bơm",data:rows.map(r=>({x:r[0]/qf,y:r[1]})),backgroundColor:red,pointRadius:4},{label:"A",data:isFinite(QA)?[{x:QA/qf,y:HA}]:[],backgroundColor:"#e65100",pointRadius:7,txt:isFinite(QA)?`A (${nf(QA/qf)} ${qu}; ${nf(HA)} m)`:""}];
+ if(isFinite(k))ds.push({label:"H bơm ở n₂",data:n2,borderColor:red,borderDash:[6,4],pointRadius:0,showLine:true});
+ if(hasE)ds.push({label:"η (%)",data:ec,borderColor:"#888",borderDash:[2,3],pointRadius:0,showLine:true,yAxisID:"y2"});
+ if(ch)ch.destroy();Chart.defaults.color=ink;Chart.defaults.borderColor=ln;
+ const S1=$("stp1").checked,Z=$("zmOn").checked,ls={x:0,y:0},ZO={pan:{enabled:Z,mode:"xy"},zoom:{wheel:{enabled:Z},pinch:{enabled:Z},drag:{enabled:Z,modifierKey:"shift"},mode:"xy"},limits:{x:{min:0},y:{min:0}}};
+ const ab=k=>sc=>{if(!S1)return;const a=sc.min,r=sc.max-a;if(!(r>=2&&r<=150)){ls[k]=0;return}const t=[];for(let v=Math.ceil(a);v<=sc.max+1e-9;v++)t.push({value:v});sc.ticks=t;ls[k]=[1,2,5,10,20,50].find(n=>r/n<=20)||100},tc=k=>function(v){return S1&&ls[k]?(v%ls[k]===0?v:""):+(+v).toPrecision(6)};
+ $("cv").style.cursor=Z?"grab":"default";
+ ch=new Chart($("cv"),{type:"scatter",data:{datasets:ds},plugins:[{id:"lab",afterDatasetsDraw(c){const i=c.data.datasets.findIndex(s=>s.label==="A"),s=c.data.datasets[i];if(!s||!s.data.length)return;const m=c.getDatasetMeta(i).data[0];if(!m)return;const x=c.ctx;x.save();x.font="bold 14px Arial";x.fillStyle="#e65100";x.fillText(s.txt,m.x+10,m.y-10);x.restore()}}],
+  options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{zoom:ZO},scales:{x:{type:"linear",min:0,afterBuildTicks:ab("x"),ticks:{autoSkip:!S1,callback:tc("x")},title:{display:true,text:"Q ("+qu+")"}},y:{min:0,afterBuildTicks:ab("y"),ticks:{autoSkip:!S1,callback:tc("y")},title:{display:true,text:"H (m)"}},y2:{position:"right",min:0,max:100,display:hasE,grid:{drawOnChartArea:false},title:{display:true,text:"η (%)"}}}}})}
+const TABS=[["pump","Bơm"],["fan","Quạt"],["comp","Máy nén"]];
+$("tabs").innerHTML=TABS.map(t=>`<button class="${t[0]==="pump"?"":"alt"}" data-t="${t[0]}">${t[1]}</button>`).join("");
+U.p["mmH₂O"]=9.81;U.q["m³/phút"]=1/60;U.m={"kg/s":1,"kg/h":1/3600,"t/h":1/3.6};U.pw={W:1,kW:1e3,"HP (0,75 kW)":750};
+const TA=[[-20,1.395],[0,1.293],[10,1.247],[20,1.205],[30,1.165],[40,1.128],[50,1.093],[60,1.06],[70,1.029],[80,1],[90,.972],[100,.946],[120,.898],[140,.854],[160,.815],[180,.779],[200,.746],[250,.674],[300,.615],[350,.566],[400,.524],[500,.456],[600,.404],[700,.362],[800,.329],[900,.301],[1000,.277]],
+TK=[[0,1.295],[100,.95],[200,.748],[300,.617],[400,.525],[500,.457],[600,.405],[700,.363],[800,.33],[900,.301],[1000,.275]];
+const rT=(a,t)=>{if(!(t>=a[0][0]&&t<=a[a.length-1][0]))return NaN;let i=0;while(i<a.length-2&&t>a[i+1][0])i++;const p=a[i],q=a[i+1];return p[1]+(q[1]-p[1])*(t-p[0])/(q[0]-p[0])};
+const FD={};
+const f2=(id,lb,dim,un,df)=>(FD[id]=dim,`<div class="field"><label for="x_${id}">${lb}</label><div class="vrow"><input type="number" step="any" id="x_${id}" value="${df}">${dim?`<select id="y_${id}" aria-label="Đơn vị">${Object.keys(U[dim]).map(k=>`<option${k===un?" selected":""}>${k}</option>`).join("")}</select>`:""}</div></div>`);
+const g2=id=>{const x=parseFloat($("x_"+id).value);return !isFinite(x)?NaN:FD[id]?x*U[FD[id]][$("y_"+id).value]:x};
+const pn=(h,b)=>`<div class="panel"><h2>${h}</h2>${b}</div>`,gr=a=>`<div class="grid">${a.join("")}</div>`;
+function wr(root,fn){const el=$(root);el.querySelectorAll("select").forEach(s=>{s.dataset.o=s.value;s.onchange=()=>{const id=s.id.slice(2),i=$("x_"+id);if(i.value!=="")i.value=+(i.value*U[FD[id]][s.dataset.o]/U[FD[id]][s.value]).toPrecision(8);s.dataset.o=s.value;fn()}});el.querySelectorAll("input").forEach(e=>e.addEventListener("input",fn))}
+const fill=(t,r,tab)=>$("x_"+t).addEventListener("input",()=>{const v=rT(tab,g2(t));if(isFinite(v))$("x_"+r).value=v});
+const BX='<div class="err">Cần nhập đủ số liệu lớn hơn 0.</div>';
+function bF(){
+$("fan").innerHTML=
+pn("1. Quạt đẩy và quạt hút: so sánh năng suất, cột áp, công suất",gr([f2("G","Khối lượng khí G","m","kg/h",0),f2("ta","t khí qua quạt đẩy (°C)",0,0,0),f2("ra","ρ quạt đẩy","r","kg/m³",0),f2("tb","t khí qua quạt hút (°C)",0,0,0),f2("rb","ρ quạt hút","r","kg/m³",0),f2("hf","Trở lực đường ống ΔP","p","mmH₂O",0),f2("e1","η quạt (%)",0,0,0),f2("m1","Hệ số dự trữ",0,0,1)])+`<div class="tbl-wrap"><div id="o1"></div></div><div class="eq" id="q1eq" style="margin-top:10px"></div><p class="note">Nhập t sẽ tự điền ρ từ bảng không khí nhúng sẵn (nội suy), có thể gõ đè ρ. Hãy đối chiếu với bảng trong tài liệu của bạn.</p>`)
++pn("2. Quạt có ống khói (khói lò): cột áp, công suất, chiều cao ống khói khi không dùng quạt",gr([f2("Qk","Lưu lượng khói Q","q","m³/h",0),f2("h","Chiều cao ống khói h","len","m",0),f2("d","Đường kính ống khói d","len","m",0),f2("pck","Chân không tại cửa vào (p<sub>ck</sub>)","p","kPa",0),f2("p2","p dư tại miệng ống khói","p","kPa",0),f2("tk","t khói (°C)",0,0,0),f2("rk","ρ khói","r","kg/m³",0),f2("rkk","ρ không khí ngoài trời","r","kg/m³",0),f2("lam","λ ống khói",0,0,0),f2("e2","η quạt (%), để 100 nếu chỉ cần N hữu ích",0,0,100)])+`<div class="eq" id="q2eq" style="margin:10px 0"></div><div id="o2"></div>`)
++pn("3. Quạt hướng trục hút khí trời: hiệu suất quạt",gr([f2("Nd","Công suất động cơ","pw","HP (0,75 kW)",0),f2("d3","Đường kính ống d","len","m",0),f2("v3","Vận tốc dòng v (m/s)",0,0,0),f2("r3","ρ khí","r","kg/m³",0)])+`<div class="eq" id="q3eq" style="margin:10px 0"></div><div id="o3"></div>`);
+fill("ta","ra",TA);fill("tb","rb",TA);fill("tk","rk",TK);wr("fan",cF);cF()}
+function cF(){
+const Gm=g2("G"),rs=[g2("ra"),g2("rb")],dP=g2("hf"),e=g2("e1")/100,m=g2("m1"),R1=[["Q (m³/s)",0],["H (m khí)",1],["ΔP (Pa)",2],["N hữu ích (W)",3],["N động cơ (W)",4]];
+if(Gm>0&&rs[0]>0&&rs[1]>0&&dP>=0&&e>0){const c=rs.map(r=>{const Q=Gm/r,Nh=Q*dP;return[Q,dP/(r*G),dP,Nh,Nh*m/e]});
+$("o1").innerHTML=`<table class="cmp"><tr><th>Đại lượng</th><th>Quạt đẩy</th><th>Quạt hút</th><th>Hút / Đẩy</th></tr>${R1.map(([l,i])=>`<tr><td>${l}</td><td>${nf(c[0][i])}</td><td>${nf(c[1][i])}</td><td>${nf(c[1][i]/c[0][i])}</td></tr>`).join("")}</table>`}else $("o1").innerHTML=BX;
+$("q1eq").innerHTML=`Q = ${fr("G","ρ")}, H = ${fr("ΔP","ρ·g")} (m khí), ${sb("N","đc")} = ${fr("ρ·g·Q·H·m","η")}`;
+const Q=g2("Qk"),hh=g2("h"),d=g2("d"),p1=-g2("pck"),p2=g2("p2"),rk=g2("rk"),ra=g2("rkk"),l=g2("lam"),et=g2("e2")/100,o2=$("o2");
+$("q2eq").innerHTML=`H = ${fr("p<sub>2</sub> − p<sub>1</sub>","γ")} + ${sq(2)} + ${sb("h","f")} − h·(${fr("ρ<sub>kk</sub>","ρ<sub>khói</sub>")} − 1), ${sb("h","f")} = λ·${fr("h","d")}·${sq(2)}, ${sb("p","1")} = −${sb("p","ck")}<br>Không quạt: h′ = ${fr(`(p<sub>2</sub> − p<sub>1</sub>)/γ + v<sup>2</sup>/2g`,`(ρ<sub>kk</sub>/ρ<sub>khói</sub> − 1) − λ·v<sup>2</sup>/(2g·d)`)}`;
+if(Q>0&&d>0&&rk>0&&ra>0&&et>0){
+const gk=rk*G,v=Q/(Math.PI*d*d/4),kin=v*v/(2*G),hf=l*hh/d*kin,dr=ra/rk-1,s=(p2-p1)/gk,Ha=s+kin+hf-hh*dr,Hb=s+kin,den=dr-l*kin/d,hs=den>0?Hb/den:NaN;
+const blk=(t,H)=>`<div class="sh">${t}</div><div class="results">${T("H (m khói)",nf(H))}${T("P quạt (Pa)",nf(H*gk))}${T("N hữu ích (W)",nf(Q*H*gk))}${T("N trục (W)",nf(Q*H*gk/et))}</div>`;
+o2.innerHTML=`<div class="results">${T("γ khói (N/m³)",nf(gk))}${T("v (m/s)",nf(v))}${T("v²/2g (m khói)",nf(kin))}${T("h<sub>f</sub> (m khói)",nf(hf))}${T("Sức hút ống khói (m khói)",nf(hh*dr))}</div>`+blk("a) Có ống khói",Ha)+(Ha<0?'<div class="err">H &lt; 0: ống khói tự hút đủ, không cần quạt.</div>':"")+blk("b) Không có ống khói (bỏ h<sub>f</sub> và sức hút)",Hb)+`<div class="sh">c) Không dùng quạt (H = 0): chiều cao ống khói cần thiết</div><div class="results">${isFinite(hs)?T("h′ (m)",nf(hs)):'<div class="err">Không có nghiệm: sức hút không bù nổi h<sub>f</sub>.</div>'}</div>`}else o2.innerHTML=BX;
+const Nd=g2("Nd"),d3=g2("d3"),v3=g2("v3"),r3=g2("r3");
+$("q3eq").innerHTML=`Q = v·${fr("π·d<sup>2</sup>","4")}, H = ${sq(2).replace("v<sub>2</sub>","v")} (v<sub>2</sub> ≫ v<sub>1</sub>, p<sub>2</sub> = p<sub>1</sub>, z<sub>2</sub> = z<sub>1</sub>), η = ${fr("ρ·g·Q·H",sb("N","đc"))}`;
+if(Nd>0&&d3>0&&v3>0&&r3>0){const Q3=v3*Math.PI*d3*d3/4,H3=v3*v3/(2*G),Nh=r3*G*Q3*H3;$("o3").innerHTML=`<div class="results">${T("Q (m³/s)",nf(Q3))}${T("H (m khí)",nf(H3))}${T("N hữu ích (W)",nf(Nh))}${T("N động cơ (W)",nf(Nd))}${T("η (%)",nf(Nh/Nd*100),"ok")}</div>`}else $("o3").innerHTML=BX}
+function bC(){
+$("comp").innerHTML=
+pn("1. Điều kiện nén",gr([f2("p1","p<sub>1</sub> hút (tuyệt đối)","p","at",0),f2("p2c","p<sub>2</sub> đẩy (tuyệt đối)","p","at",0),f2("t1","t<sub>1</sub> (°C)",0,0,0),f2("Q1","Lưu lượng hút Q<sub>1</sub> (ở p<sub>1</sub>, t<sub>1</sub>)","q","m³/h",0),f2("R","R khí (J/kg·K)",0,0,287)]))
++pn("2. Máy nén",gr([f2("z","Số cấp z",0,0,1),f2("m","m đa biến",0,0,1.25),f2("k","k đoạn nhiệt",0,0,1.4),f2("eta","η chung (%)",0,0,0),f2("kd","Hệ số dự trữ",0,0,1),f2("eps","Khoảng chết ε (%)",0,0,0),f2("tmx","t cuối cấp cho phép (°C)",0,0,160)])+`<p class="note">Giả thiết: tỉ số nén chia đều mỗi cấp, làm mát trung gian về t<sub>1</sub>. Số liệu mặc định chỉ là ví dụ.</p>`)
++pn("3. Kết quả",`<div class="eq" id="ceq"></div><div class="err" id="cerr"></div><div id="cout"></div>`)
++pn("4. So sánh theo số cấp",`<div class="tbl-wrap"><div id="ctab"></div></div>`);
+wr("comp",cC);cC()}
+function cC(){
+const p1=g2("p1"),p2=g2("p2c"),T1=g2("t1")+273.15,Q=g2("Q1"),R=g2("R"),z=Math.max(1,Math.round(g2("z"))),m=g2("m"),k=g2("k"),et=g2("eta")/100,kd=g2("kd"),ep=g2("eps")/100,tm=g2("tmx")+273.15;
+$("ceq").innerHTML=`π = ${fr("p<sub>2</sub>","p<sub>1</sub>")}, x = π<sup>1/z</sup>, ${sb("T","2")} = ${sb("T","1")}·x<sup>(m−1)/m</sup><br>N = z·${fr("m","m − 1")}·${sb("p","1")}${sb("Q","1")}·[x<sup>(m−1)/m</sup> − 1], ${sb("N","đn")} = ${sb("p","1")}${sb("Q","1")}·ln π<br>${sb("N","đc")} = ${fr("N·m<sub>dự trữ</sub>","η")}, λ = 1 − ε·[x<sup>1/m</sup> − 1], ${sb("V","h")} = ${fr(sb("Q","1"),"λ")}`;
+const E=$("cerr");E.textContent="";
+if(!(p1>0&&p2>p1&&Q>0&&T1>0&&m>1&&k>1&&et>0&&R>0)){E.textContent="Cần p₂ > p₁ > 0, Q₁ > 0, m > 1, k > 1, η > 0, R > 0.";$("cout").innerHTML="";$("ctab").innerHTML="";return}
+const pi=p2/p1,e=(m-1)/m,PQ=p1*Q,Np=n=>n*m/(m-1)*PQ*(Math.pow(pi,e/n)-1),T2=n=>T1*Math.pow(pi,e/n)-273.15;
+const x=Math.pow(pi,1/z),Ni=PQ*Math.log(pi),Na=z*k/(k-1)*PQ*(Math.pow(x,(k-1)/k)-1),Nm=Np(z),Nt=Nm/et,lv=1-ep*(Math.pow(x,1/m)-1),Gm=PQ/(R*T1),cp=k/(k-1)*R,Qc=Gm*cp*T1*(Math.pow(x,e)-1),xm=Math.pow(tm/T1,1/e),zmin=xm>1?Math.ceil(Math.log(pi)/Math.log(xm)-1e-9):NaN,kW=v=>nf(v/1e3);
+$("cout").innerHTML=`<div class="results">${T("π = p₂/p₁",nf(pi))}${T("x mỗi cấp",nf(x))}${T("t₂ cuối mỗi cấp (°C)",nf(T2(z)),T2(z)+273.15<=tm?"ok":"bad")}${T("Số cấp tối thiểu theo t cho phép",isFinite(zmin)?zmin:"–")}${T("λ thể tích mỗi cấp",nf(lv))}${T("V<sub>h</sub> cấp 1 (m³/s)",nf(Q/lv))}${T("G (kg/s)",nf(Gm))}</div><div class="sh">Công suất</div><div class="results">${T("N đẳng nhiệt (kW)",kW(Ni))}${T("N đa biến (kW)",kW(Nm))}${T("N đoạn nhiệt (kW)",kW(Na))}${T("N trục (kW)",kW(Nt))}${T("N động cơ (kW)",kW(Nt*kd))}${T("η đẳng nhiệt = N<sub>đn</sub>/N<sub>đb</sub>",nf(Ni/Nm))}${z>1?T("Nhiệt mỗi bộ làm mát (kW)",kW(Qc)):""}</div>`;
+$("ctab").innerHTML=`<table class="cmp"><tr><th>z</th><th>x</th><th>t₂ (°C)</th><th>N đa biến (kW)</th><th>N / N đẳng nhiệt</th></tr>${[1,2,3,4,5,6].map(n=>`<tr${n===z?' style="background:var(--pk)"':""}><td>${n}</td><td>${nf(Math.pow(pi,1/n))}</td><td style="color:${T2(n)+273.15>tm?"#b42318":"inherit"}">${nf(T2(n))}</td><td>${kW(Np(n))}</td><td>${nf(Np(n)/Ni)}</td></tr>`).join("")}</table>`}
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.t;document.querySelectorAll("#tabs button").forEach(x=>x.className=x===b?"":"alt");["pump","fan","comp"].forEach(s=>$(s).hidden=s!==t);if(t==="fan")cF();if(t==="comp")cC()};
+
+build();bF();bC();$("zrst").onclick=()=>{if(ch&&ch.resetZoom)ch.resetZoom()};
+</script>
+</body>
+</html>
